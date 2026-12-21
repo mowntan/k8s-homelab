@@ -11,8 +11,11 @@ spec:
     - repoURL: https://github.com/mowntan/helm-values.git
       targetRevision: HEAD
       ref: values
-    - repoURL: http://pajikos.github.io/home-assistant-helm-chart/
-      targetRevision: 0.3.37
+    # pajikos.github.io 301-redirects to this host over plain HTTP; point at
+    # it directly so the chart index is fetched over TLS.
+    - repoURL: https://blog.pavelsklenar.com/home-assistant-helm-chart/
+      # 0.3.97 = Home Assistant 2026.12.3 (image tag follows chart appVersion)
+      targetRevision: 0.3.97
       chart: home-assistant
       helm:
         valueFiles:
