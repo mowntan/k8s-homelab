@@ -1,0 +1,6 @@
+apiVersion: v2
+name: zwave-js-ui
+description: Z-Wave JS UI - Z-Wave controller and zwave-js-server for Home Assistant
+type: application
+version: 1.0.0
+appVersion: "11.28.1"
