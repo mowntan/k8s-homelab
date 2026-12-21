@@ -1,0 +1,19 @@
+{{- if not .Values.persistence.store.existingClaim -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "zwave-js-ui.fullname" . }}-store
+  labels:
+    {{- include "zwave-js-ui.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.persistence.store.storageClass }}
+  storageClassName: {{ .Values.persistence.store.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.store.size }}
+{{- end }}

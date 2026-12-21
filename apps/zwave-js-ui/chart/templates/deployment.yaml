@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "zwave-js-ui.fullname" . }}
+  labels:
+    {{- include "zwave-js-ui.labels" . | nindent 4 }}
+spec:
+  # Single USB controller and RWO store: never run two pods at once.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "zwave-js-ui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zwave-js-ui.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/seed: {{ toJson .Values.zwave.seedSettings | sha256sum }}
+    spec:
+      initContainers:
+        - name: seed-settings
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              if [ ! -f /store/settings.json ]; then
+                echo "Seeding settings.json"
+                printf '%s' "$SEED" > /store/settings.json
+              else
+                echo "settings.json present, leaving it alone"
+              fi
+          env:
+            - name: SEED
+              value: {{ toJson .Values.zwave.seedSettings | quote }}
+          volumeMounts:
+            - name: store
+              mountPath: /store
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.zwave.device }}
+          # Device cgroup access to the hostPath char device.
+          securityContext:
+            privileged: true
+          {{- else }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
+          env:
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if .Values.zwave.device }}
+            - name: ZWAVE_PORT
+              value: /dev/zwave
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.zwave.keysSecret }}
+          ports:
+            - name: http
+              containerPort: 8091
+              protocol: TCP
+            - name: ws
+              containerPort: 3000
+              protocol: TCP
+          # /health is 500 until the controller is connected; /version only
+          # needs the process, so use it for liveness.
+          livenessProbe:
+            httpGet:
+              path: /version
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: {{ if .Values.zwave.device }}/health/zwave{{ else }}/version{{ end }}
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: store
+              mountPath: {{ .Values.persistence.store.mountPath }}
+            {{- if .Values.zwave.device }}
+            - name: zwave
+              mountPath: /dev/zwave
+            {{- end }}
+      volumes:
+        - name: store
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.store.existingClaim | default (printf "%s-store" (include "zwave-js-ui.fullname" .)) }}
+        {{- if .Values.zwave.device }}
+        - name: zwave
+          hostPath:
+            path: {{ .Values.zwave.device }}
+            type: CharDevice
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: zwave-js-ui
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/mowntan/helm-values.git
+      targetRevision: HEAD
+      ref: values
+    - repoURL: https://github.com/mowntan/k8s-homelab.git
+      targetRevision: HEAD
+      path: apps/zwave-js-ui/chart
+      helm:
+        valueFiles:
+          - $values/zwave-js-ui/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

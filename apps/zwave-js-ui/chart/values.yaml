@@ -1,0 +1,53 @@
+# Upstream image; no rebuild in this repo.
+image:
+  repository: zwavejs/zwave-js-ui
+  pullPolicy: IfNotPresent
+  tag: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+env:
+  - name: TZ
+    value: "America/Halifax"
+
+# Z-Wave USB stick on the host (/dev/serial/by-id/...). Empty = run without a
+# controller (UI only). Mounted at /dev/zwave and forced via ZWAVE_PORT.
+zwave:
+  device: ""
+  # Secret with KEY_S0_Legacy, KEY_S2_*, KEY_LR_S2_* (16-byte hex).
+  keysSecret: zwave-js-ui-keys
+  # Seeded into settings.json on first start only (merged with app defaults);
+  # later changes made in the UI are kept.
+  seedSettings:
+    zwave:
+      serverEnabled: true
+      serverPort: 3000
+    mqtt:
+      disabled: true
+
+service:
+  type: ClusterIP
+  httpPort: 8091
+  wsPort: 3000
+
+persistence:
+  store:
+    mountPath: /usr/src/app/store
+    existingClaim: ""
+    storageClass: "longhorn"
+    size: 1Gi
+
+# zwave-js-server (:3000) and the UI (:8091) have no authentication. Only these
+# sources may connect (NetworkPolicy). kubectl port-forward is not affected.
+networkPolicy:
+  enabled: true
+  allowFrom: []
+
+securityContext: {}
+
+resources: {}
+
+nodeSelector: {}
+
+tolerations: []
